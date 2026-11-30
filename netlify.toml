@@ -1,0 +1,21 @@
+[build]
+  # Type-checks the SPA and the functions, then builds the SPA. Netlify bundles the functions itself.
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+[dev]
+  # netlify dev runs Vite and serves everything (SPA, functions, database) on port 8888.
+  command = "vite"
+  targetPort = 5173
+  port = 8888
+
+# The SPA fallback (any path without a static file loads index.html) is in public/_redirects,
+# which Vite copies into dist. It's not here because netlify dev would also apply it to Vite's
+# module requests in development; Vite does its own SPA fallback there.

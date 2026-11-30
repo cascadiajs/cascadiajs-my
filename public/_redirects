@@ -1,0 +1,3 @@
+# SPA fallback: paths without a static file load the app, which routes in the browser.
+# Functions with a configured path (/auth/*, /api/*) are matched before this rule.
+/*  /index.html  200
