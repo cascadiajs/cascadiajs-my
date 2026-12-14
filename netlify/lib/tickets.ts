@@ -1,7 +1,9 @@
 import { db } from "./db.js";
-import { getEvent, getGuestByEmail, listGuests, lumaEventIds, type LumaEvent, type LumaGuest } from "./luma.js";
+import { getEvent, getGuestByEmail, lumaEventIds, type LumaEvent, type LumaGuest } from "./luma.js";
 
-// The Luma tickets copied into the database, matched to people by verified email.
+// Luma tickets for the signed-in person. Each time they open their tickets, their email is
+// looked up in Luma (refreshTicketsFor) and the result is stored; the stored copy is only a
+// fallback for when Luma is slow or down. Tickets are matched to people by verified email.
 
 export type Ticket = {
   id: string;
@@ -60,33 +62,9 @@ const UPSERT_GUEST = `
     check_in_qr_code = EXCLUDED.check_in_qr_code, synced_at = now()`;
 
 /**
- * Copies an event and all its guests from Luma. Guests that are no longer in Luma (deleted)
- * are removed, in the same transaction, so a partial sync never drops rows.
- */
-export async function syncEvent(eventId: string) {
-  const [event, guests] = await Promise.all([getEvent(eventId), listGuests(eventId)]);
-  await saveEvent(event);
-  const client = await db().pool.connect();
-  try {
-    await client.query("BEGIN");
-    for (const guest of guests) await client.query(UPSERT_GUEST, guestRow(eventId, guest));
-    const removed = await client.query(
-      "DELETE FROM luma_guests WHERE event_api_id = $1 AND NOT (api_id = ANY($2::text[]))",
-      [eventId, guests.map((guest) => guest.api_id)],
-    );
-    await client.query("COMMIT");
-    return { event: event.name, guests: guests.length, removed: removed.rowCount ?? 0 };
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-/**
- * Looks this email up in Luma for each event, so a ticket bought minutes ago shows up
- * before the next full sync. Best effort: if Luma is slow or down, the stored copy is used.
+ * Looks this email up in Luma for each event and stores the result: a new or changed ticket
+ * is saved, and one Luma no longer has for this email (refunded, deleted, transferred to
+ * someone else) is removed. If Luma is slow or down, the stored copy is left as it was.
  */
 export async function refreshTicketsFor(email: string) {
   await Promise.all(
@@ -95,9 +73,14 @@ export async function refreshTicketsFor(email: string) {
         const [known] = await db().sql<{ one: number }>`SELECT 1 AS one FROM luma_events WHERE api_id = ${eventId}`;
         if (!known) await saveEvent(await getEvent(eventId));
         const guest = await getGuestByEmail(eventId, email, 5000);
-        // Not found by registration email: leave rows alone. A ticket matched through the
-        // Luma account email (user_email) is kept up to date by the full sync instead.
-        if (guest) await db().pool.query(UPSERT_GUEST, guestRow(eventId, guest));
+        if (guest) {
+          await db().pool.query(UPSERT_GUEST, guestRow(eventId, guest));
+          // A previous registration under this email that Luma has since replaced.
+          await db().sql`DELETE FROM luma_guests
+            WHERE event_api_id = ${eventId} AND lower(email) = lower(${email}) AND api_id <> ${guest.api_id}`;
+        } else {
+          await db().sql`DELETE FROM luma_guests WHERE event_api_id = ${eventId} AND lower(email) = lower(${email})`;
+        }
       } catch (error) {
         console.warn(`Refreshing Luma tickets for event ${eventId} failed`, error);
       }
@@ -116,6 +99,6 @@ export async function ticketsFor(email: string) {
     FROM luma_guests g JOIN luma_events e ON e.api_id = g.event_api_id
     WHERE g.event_api_id = ANY(${lumaEventIds()}::text[])
       AND g.approval_status = 'approved'
-      AND (lower(g.email) = lower(${email}) OR lower(g.user_email) = lower(${email}))
+      AND lower(g.email) = lower(${email})
     ORDER BY e.start_at, g.registered_at`;
 }

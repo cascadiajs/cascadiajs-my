@@ -68,26 +68,21 @@ export async function getEvent(eventId: string) {
 /** The guest registered with this email for the event, or undefined. */
 export async function getGuestByEmail(eventId: string, email: string, timeoutMs?: number) {
   try {
-    const { guest } = await get<{ guest: LumaGuest }>("/event/get-guest", { event_api_id: eventId, email }, timeoutMs);
-    return guest;
+    const { guest } = await get<{ guest: Partial<LumaGuest> & Omit<LumaGuest, "email" | "name"> }>(
+      "/event/get-guest",
+      { event_api_id: eventId, email },
+      timeoutMs,
+    );
+    // Unlike get-guests, get-guest leaves out `email` and `name` and only returns the Luma
+    // account's (user_email, user_name). Luma matched the guest by the email we asked
+    // about, so that's the guest's email.
+    return {
+      ...guest,
+      email: guest.email ?? email,
+      name: guest.name ?? (guest as { user_name?: string | null }).user_name ?? null,
+    } satisfies LumaGuest;
   } catch (error) {
     if (error instanceof LumaNotFound) return undefined;
     throw error;
   }
-}
-
-/** Every guest of the event, following Luma's pagination. */
-export async function listGuests(eventId: string) {
-  const guests: LumaGuest[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await get<{ entries: (LumaGuest & { guest?: LumaGuest })[]; has_more: boolean; next_cursor?: string }>(
-      "/event/get-guests",
-      { event_api_id: eventId, pagination_limit: "100", ...(cursor ? { pagination_cursor: cursor } : {}) },
-    );
-    // Entries carry the guest's fields directly, and again under `guest`.
-    guests.push(...page.entries.map((entry) => entry.guest ?? entry));
-    cursor = page.has_more ? page.next_cursor : undefined;
-  } while (cursor);
-  return guests;
 }
