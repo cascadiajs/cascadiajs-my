@@ -30,3 +30,11 @@ export async function updateName(email: string, name: string | null) {
     RETURNING id::int AS id, email, name, created_at AS "createdAt"`;
   return user as User | undefined;
 }
+
+/** Sets the name only if the user has none yet, for example from their ticket. */
+export async function fillMissingName(email: string, name: string) {
+  const [user] = await db().sql<User>`
+    UPDATE users SET name = ${name} WHERE lower(email) = lower(${email}) AND name IS NULL
+    RETURNING id::int AS id, email, name, created_at AS "createdAt"`;
+  return user as User | undefined;
+}

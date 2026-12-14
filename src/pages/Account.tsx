@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useAuth, type User } from "../auth/AuthProvider";
 import { Tickets } from "./Tickets";
@@ -17,7 +17,7 @@ export function Account() {
         <dd>{new Date(user.createdAt).toLocaleDateString()}</dd>
       </dl>
       <NameForm user={user} onSaved={auth.setUser} />
-      <Tickets email={user.email} />
+      <Tickets user={user} onUser={auth.setUser} />
     </section>
   );
 }
@@ -25,6 +25,9 @@ export function Account() {
 function NameForm({ user, onSaved }: { user: User; onSaved: (user: User) => void }) {
   const [name, setName] = useState(user.name ?? "");
   const [status, setStatus] = useState<{ saving?: boolean; message?: string }>({});
+
+  // Show a name set elsewhere, such as one filled in from the person's ticket.
+  useEffect(() => setName(user.name ?? ""), [user.name]);
 
   async function save(event: FormEvent) {
     event.preventDefault();

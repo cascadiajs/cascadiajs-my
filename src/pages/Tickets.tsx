@@ -1,6 +1,7 @@
 import { toDataURL } from "qrcode";
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import type { User } from "../auth/AuthProvider";
 
 // The signed-in person's CascadiaJS tickets, from GET /api/tickets: Luma tickets registered
 // to the same email they signed in with.
@@ -24,17 +25,25 @@ type State =
   | { status: "error"; message: string }
   | { status: "loaded"; tickets: Ticket[]; configured: boolean };
 
-export function Tickets({ email }: { email: string }) {
+export function Tickets({ user: account, onUser }: { user: User; onUser: (user: User) => void }) {
+  const { email } = account;
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
     let current = true;
-    api<{ tickets: Ticket[]; configured: boolean }>("/api/tickets")
-      .then((result) => current && setState({ status: "loaded", ...result }))
+    api<{ tickets: Ticket[]; configured: boolean; user?: User }>("/api/tickets")
+      .then(({ user, ...result }) => {
+        if (!current) return;
+        setState({ status: "loaded", ...result });
+        // The server may have filled in the account's name from the ticket.
+        if (user && user.name !== account.name) onUser(user);
+      })
       .catch((error: Error) => current && setState({ status: "error", message: error.message }));
     return () => {
       current = false;
     };
+    // Load once per page view; onUser changing doesn't need a new request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
