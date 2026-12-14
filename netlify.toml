@@ -15,7 +15,9 @@
   command = "vite"
   targetPort = 5173
   port = 8888
+  # Static files come from Vite in development. Not dist/, whose _redirects (SPA fallback)
+  # would also catch Vite's module requests.
+  publish = "public"
 
-# The SPA fallback (any path without a static file loads index.html) is in public/_redirects,
-# which Vite copies into dist. It's not here because netlify dev would also apply it to Vite's
-# module requests in development; Vite does its own SPA fallback there.
+# The SPA fallback (any path without a static file loads index.html) is dist/_redirects,
+# written by vite.config.ts at build time.

@@ -113,3 +113,31 @@ dd {
   border-left: 4px solid var(--emerald);
   background: white;
 }
+
+.tickets {
+  margin-top: 2.5rem;
+}
+
+.ticket {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-top: 6px solid var(--emerald);
+  border-radius: 8px;
+  background: white;
+}
+
+.ticket h3 {
+  margin: 0;
+  color: var(--navy);
+}
+
+.ticket-qr {
+  width: 180px;
+  height: 180px;
+  align-self: center;
+}

@@ -23,11 +23,14 @@ src/
 netlify/
   functions/auth.ts          GET /auth/login, GET /auth/callback, POST /auth/logout
   functions/me.ts            GET /api/me, PATCH /api/me
+  functions/tickets.ts       GET /api/tickets: the signed-in person's Luma tickets
+  functions/sync-tickets.ts  copies every Luma guest, every 15 minutes (scheduled)
+  lib/luma.ts, lib/tickets.ts  Luma API client; ticket storage and matching
   lib/auth/                  Auth0 config, session cookies, ID-token checks
   lib/db.ts, lib/users.ts    database client and queries
   lib/http.ts                JSON responses, requireSignIn(), error handling
   database/migrations/       SQL migrations, applied on deploy
-public/_redirects            SPA fallback for production
+vite.config.ts               also writes dist/_redirects (SPA fallback)
 ```
 
 ## Develop
@@ -47,6 +50,16 @@ npx netlify database migrations apply
 ```
 
 `npm run build` type-checks the app and the functions, then builds the SPA into `dist/`. CI runs the same command.
+
+## Tickets (Luma)
+
+Attendees see their CascadiaJS ticket on the account page. Tickets are matched to people by **verified email**: the email they sign in with must be the one their Luma ticket is registered to (the guest's registration email or their Luma account email, ignoring case).
+
+- `sync-tickets` copies every guest of each `LUMA_EVENT_IDS` event into `luma_guests` every 15 minutes, which catches refunds, transfers and check-ins. Scheduled functions only run on the published production deploy; locally, run `npx netlify functions:invoke sync-tickets --port 8888` while `npm run dev` runs.
+- `GET /api/tickets` first looks the signed-in email up in Luma, so a ticket bought minutes ago appears immediately, then returns the approved tickets from the database.
+- The check-in code (`check_in_qr_code`) is effectively the ticket, so it's only ever returned to its verified owner.
+
+Set `LUMA_API_KEY` (secret) and `LUMA_EVENT_IDS` in Netlify for this to work.
 
 ## Add an API endpoint
 

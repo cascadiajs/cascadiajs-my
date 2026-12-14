@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useAuth, type User } from "../auth/AuthProvider";
+import { Tickets } from "./Tickets";
 
 export function Account() {
   const auth = useAuth();
@@ -16,6 +17,7 @@ export function Account() {
         <dd>{new Date(user.createdAt).toLocaleDateString()}</dd>
       </dl>
       <NameForm user={user} onSaved={auth.setUser} />
+      <Tickets email={user.email} />
     </section>
   );
 }
